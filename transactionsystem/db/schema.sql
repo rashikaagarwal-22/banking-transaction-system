@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS transaction (
 CREATE TABLE IF NOT EXISTS transaction_audit (
     audit_id BIGSERIAL PRIMARY KEY,
     transaction_id VARCHAR(50) NOT NULL,
+    operation VARCHAR(20),
+    account_id BIGINT,
     result VARCHAR(20) NOT NULL,
     reason VARCHAR(255),
     thread_name VARCHAR(100),
