@@ -1,7 +1,12 @@
 package com.bank.transactionsystem.service;
 
+import com.bank.transactionsystem.entity.FailedTransaction;
 import com.bank.transactionsystem.entity.TransactionAudit;
+import com.bank.transactionsystem.exception.AccountNotFoundException;
+import com.bank.transactionsystem.exception.DuplicateTransactionException;
+import com.bank.transactionsystem.exception.InsufficientBalanceException;
 import com.bank.transactionsystem.repository.AuditRepository;
+import com.bank.transactionsystem.repository.FailedTransactionRepository;
 import java.time.LocalDateTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,9 +20,13 @@ public class AuditService {
 	private static final Logger log = LoggerFactory.getLogger(AuditService.class);
 
 	private final AuditRepository auditRepository;
+	private final FailedTransactionRepository failedTransactionRepository;
 
-	public AuditService(AuditRepository auditRepository) {
+	public AuditService(
+			AuditRepository auditRepository,
+			FailedTransactionRepository failedTransactionRepository) {
 		this.auditRepository = auditRepository;
+		this.failedTransactionRepository = failedTransactionRepository;
 	}
 
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -43,6 +52,42 @@ public class AuditService {
 			log.error("Failed to persist audit record for transactionId={} operation={}",
 					transactionId, operation, ex);
 		}
+	}
+
+	@Transactional(propagation = Propagation.REQUIRES_NEW)
+	public void recordFailure(String transactionId, String operation, Exception e) {
+		try {
+			FailedTransaction failed = new FailedTransaction();
+			failed.setTransactionId(transactionId);
+			failed.setOperation(operation);
+			failed.setErrorCategory(categoryFor(e));
+			String reason = e != null ? e.getMessage() : null;
+			if (reason != null && reason.length() > 255) {
+				reason = reason.substring(0, 255);
+			}
+			failed.setReason(reason);
+			failed.setCreatedAt(LocalDateTime.now());
+			failedTransactionRepository.save(failed);
+		} catch (Exception ex) {
+			log.error("Failed to persist failed transaction record for transactionId={} operation={}",
+					transactionId, operation, ex);
+		}
+	}
+
+	private String categoryFor(Exception e) {
+		if (e instanceof InsufficientBalanceException) {
+			return "INSUFFICIENT_BALANCE";
+		}
+		if (e instanceof AccountNotFoundException) {
+			return "ACCOUNT_NOT_FOUND";
+		}
+		if (e instanceof DuplicateTransactionException) {
+			return "DUPLICATE_TRANSACTION";
+		}
+		if (e instanceof IllegalArgumentException) {
+			return "INVALID_REQUEST";
+		}
+		return "SYSTEM_ERROR";
 	}
 
 }

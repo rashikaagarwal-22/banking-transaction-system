@@ -88,6 +88,7 @@ public class TransactionService {
 			long durationMs = System.currentTimeMillis() - startTime;
 			String result = isBusinessRejection(ex) ? "REJECTED" : "FAILED";
 			auditService.record(transactionId, operation, accountId, result, ex.getMessage(), durationMs);
+			auditService.recordFailure(transactionId, operation, ex);
 			throw ex;
 		}
 	}
