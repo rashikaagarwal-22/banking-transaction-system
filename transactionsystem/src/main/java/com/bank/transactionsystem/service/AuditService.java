@@ -74,7 +74,7 @@ public class AuditService {
 		}
 	}
 
-	private String categoryFor(Exception e) {
+	public String categoryFor(Exception e) {
 		if (e instanceof InsufficientBalanceException) {
 			return "INSUFFICIENT_BALANCE";
 		}

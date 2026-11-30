@@ -10,52 +10,43 @@ import com.bank.transactionsystem.repository.TransactionRepository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.function.Supplier;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TransactionService {
 
-	private static final Logger log = LoggerFactory.getLogger(TransactionService.class);
-
 	private final AccountRepository accountRepository;
 	private final TransactionRepository transactionRepository;
 	private final AuditService auditService;
+	private final TransactionLogger transactionLogger;
 
 	public TransactionService(
 			AccountRepository accountRepository,
 			TransactionRepository transactionRepository,
-			AuditService auditService) {
+			AuditService auditService,
+			TransactionLogger transactionLogger) {
 		this.accountRepository = accountRepository;
 		this.transactionRepository = transactionRepository;
 		this.auditService = auditService;
+		this.transactionLogger = transactionLogger;
 	}
 
 	@Transactional
 	public TransactionRecord deposit(Long accountId, BigDecimal amount, String transactionId) {
 		return executeWithAudit(transactionId, "DEPOSIT", accountId, () -> {
-			log.info("Starting deposit transactionId={} accountId={} amount={}", transactionId, accountId, amount);
-
 			Account account = validateAndLockAccount(accountId, amount, transactionId);
 
 			account.setBalance(account.getBalance().add(amount));
 			accountRepository.save(account);
 
-			TransactionRecord savedRecord = saveTransactionRecord(
-					transactionId, "DEPOSIT", amount, null, accountId);
-			log.info("Completed deposit transactionId={} accountId={} newBalance={}",
-					transactionId, accountId, account.getBalance());
-			return savedRecord;
+			return saveTransactionRecord(transactionId, "DEPOSIT", amount, null, accountId);
 		});
 	}
 
 	@Transactional
 	public TransactionRecord withdraw(Long accountId, BigDecimal amount, String transactionId) {
 		return executeWithAudit(transactionId, "WITHDRAWAL", accountId, () -> {
-			log.info("Starting withdrawal transactionId={} accountId={} amount={}", transactionId, accountId, amount);
-
 			Account account = validateAndLockAccount(accountId, amount, transactionId);
 
 			if (account.getBalance().compareTo(amount) < 0) {
@@ -65,11 +56,7 @@ public class TransactionService {
 			account.setBalance(account.getBalance().subtract(amount));
 			accountRepository.save(account);
 
-			TransactionRecord savedRecord = saveTransactionRecord(
-					transactionId, "WITHDRAWAL", amount, accountId, null);
-			log.info("Completed withdrawal transactionId={} accountId={} newBalance={}",
-					transactionId, accountId, account.getBalance());
-			return savedRecord;
+			return saveTransactionRecord(transactionId, "WITHDRAWAL", amount, accountId, null);
 		});
 	}
 
@@ -83,12 +70,15 @@ public class TransactionService {
 			TransactionRecord savedRecord = action.get();
 			long durationMs = System.currentTimeMillis() - startTime;
 			auditService.record(transactionId, operation, accountId, "SUCCESS", null, durationMs);
+			transactionLogger.success(transactionId, operation, accountId, durationMs);
 			return savedRecord;
 		} catch (RuntimeException ex) {
 			long durationMs = System.currentTimeMillis() - startTime;
 			String result = isBusinessRejection(ex) ? "REJECTED" : "FAILED";
 			auditService.record(transactionId, operation, accountId, result, ex.getMessage(), durationMs);
 			auditService.recordFailure(transactionId, operation, ex);
+			transactionLogger.failure(
+					transactionId, operation, accountId, result, durationMs, auditService.categoryFor(ex));
 			throw ex;
 		}
 	}
@@ -107,9 +97,6 @@ public class TransactionService {
 			BigDecimal amount,
 			String transactionId) {
 		return executeWithAudit(transactionId, "TRANSFER", sourceAccountId, () -> {
-			log.info("Starting transfer transactionId={} sourceAccountId={} destinationAccountId={} amount={}",
-					transactionId, sourceAccountId, destinationAccountId, amount);
-
 			if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
 				throw new IllegalArgumentException("Transfer amount must be positive");
 			}
@@ -143,13 +130,8 @@ public class TransactionService {
 			accountRepository.save(sourceAccount);
 			accountRepository.save(destinationAccount);
 
-			TransactionRecord savedRecord = saveTransactionRecord(
+			return saveTransactionRecord(
 					transactionId, "TRANSFER", amount, sourceAccountId, destinationAccountId);
-			log.info("Completed transfer transactionId={} sourceAccountId={} destinationAccountId={} sourceNewBalance={} destinationNewBalance={}",
-					transactionId, sourceAccountId, destinationAccountId,
-					sourceAccount.getBalance(), destinationAccount.getBalance());
-
-			return savedRecord;
 		});
 	}
 
