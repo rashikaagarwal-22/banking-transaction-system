@@ -8,6 +8,8 @@ import com.bank.transactionsystem.repository.AccountRepository;
 import com.bank.transactionsystem.repository.TransactionRepository;
 import com.bank.transactionsystem.service.TransactionService;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -15,6 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +47,24 @@ class ConcurrencyTest {
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
 
+	private final List<Long> createdAccountIds = new ArrayList<>();
+
+	@AfterEach
+	void cleanupCreatedAccounts() {
+		for (Long accountId : createdAccountIds) {
+			jdbcTemplate.update(
+					"DELETE FROM transaction WHERE source_account_id = ? OR destination_account_id = ?",
+					accountId, accountId);
+			jdbcTemplate.update(
+					"DELETE FROM transaction_audit WHERE account_id = ?",
+					accountId);
+			jdbcTemplate.update(
+					"DELETE FROM account WHERE account_id = ?",
+					accountId);
+		}
+		createdAccountIds.clear();
+	}
+
 	private Account createAccountWithBalance(BigDecimal balance) {
 		Long customerId = jdbcTemplate.queryForObject(
 				"SELECT customer_id FROM customer ORDER BY customer_id LIMIT 1",
@@ -53,7 +74,9 @@ class ConcurrencyTest {
 		account.setCustomerId(customerId);
 		account.setBalance(balance);
 		account.setStatus("ACTIVE");
-		return accountRepository.save(account);
+		Account savedAccount = accountRepository.save(account);
+		createdAccountIds.add(savedAccount.getAccountId());
+		return savedAccount;
 	}
 
 	@RepeatedTest(20)
