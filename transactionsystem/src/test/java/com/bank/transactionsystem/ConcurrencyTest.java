@@ -20,6 +20,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -53,9 +57,11 @@ class ConcurrencyTest {
 	}
 
 	@RepeatedTest(20)
+	@WithMockUser(username = "admin@example.com", roles = "ADMIN")
 	void onlyOneWithdrawalSucceeds() throws InterruptedException, ExecutionException {
 		Account account = createAccountWithBalance(new BigDecimal("10000"));
 		Long accountId = account.getAccountId();
+		Authentication adminAuth = SecurityContextHolder.getContext().getAuthentication();
 
 		ExecutorService executor = Executors.newFixedThreadPool(2);
 		CountDownLatch readyLatch = new CountDownLatch(2);
@@ -65,9 +71,9 @@ class ConcurrencyTest {
 
 		try {
 			Future<?> futureA = submitWithdrawal(executor, readyLatch, startLatch,
-					accountId, new BigDecimal("7000"), successes, failures);
+					accountId, new BigDecimal("7000"), successes, failures, adminAuth);
 			Future<?> futureB = submitWithdrawal(executor, readyLatch, startLatch,
-					accountId, new BigDecimal("5000"), successes, failures);
+					accountId, new BigDecimal("5000"), successes, failures, adminAuth);
 
 			readyLatch.await();
 			startLatch.countDown();
@@ -92,6 +98,7 @@ class ConcurrencyTest {
 	}
 
 	@Test
+	@WithMockUser(username = "admin@example.com", roles = "ADMIN")
 	void sameTransactionIdChangesMoneyOnce() {
 		Account account = createAccountWithBalance(new BigDecimal("1000"));
 		Long accountId = account.getAccountId();
@@ -111,6 +118,7 @@ class ConcurrencyTest {
 	}
 
 	@Test
+	@WithMockUser(username = "admin@example.com", roles = "ADMIN")
 	void failedTransferChangesNothing() {
 		Account sourceAccount = createAccountWithBalance(new BigDecimal("1000"));
 		Long sourceAccountId = sourceAccount.getAccountId();
@@ -136,8 +144,12 @@ class ConcurrencyTest {
 			Long accountId,
 			BigDecimal amount,
 			AtomicInteger successes,
-			AtomicInteger failures) {
+			AtomicInteger failures,
+			Authentication adminAuth) {
 		return executor.submit(() -> {
+			SecurityContext context = SecurityContextHolder.createEmptyContext();
+			context.setAuthentication(adminAuth);
+			SecurityContextHolder.setContext(context);
 			readyLatch.countDown();
 			try {
 				startLatch.await();
@@ -148,6 +160,8 @@ class ConcurrencyTest {
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 				throw new RuntimeException(e);
+			} finally {
+				SecurityContextHolder.clearContext();
 			}
 		});
 	}

@@ -3,6 +3,7 @@ package com.bank.transactionsystem.exception;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -27,6 +28,11 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(InsufficientBalanceException.class)
 	public ResponseEntity<Map<String, String>> handleInsufficientBalance(InsufficientBalanceException ex) {
 		return buildErrorResponse(HttpStatus.BAD_REQUEST, ex);
+	}
+
+	@ExceptionHandler(AccessDeniedException.class)
+	public ResponseEntity<Map<String, String>> handleAccessDenied(AccessDeniedException ex) {
+		return buildErrorResponse(HttpStatus.FORBIDDEN, ex);
 	}
 
 	private ResponseEntity<Map<String, String>> buildErrorResponse(HttpStatus status, Exception ex) {

@@ -10,6 +10,7 @@ import com.bank.transactionsystem.repository.FailedTransactionRepository;
 import java.time.LocalDateTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -86,6 +87,9 @@ public class AuditService {
 		}
 		if (e instanceof IllegalArgumentException) {
 			return "INVALID_REQUEST";
+		}
+		if (e instanceof AccessDeniedException) {
+			return "ACCESS_DENIED";
 		}
 		return "SYSTEM_ERROR";
 	}

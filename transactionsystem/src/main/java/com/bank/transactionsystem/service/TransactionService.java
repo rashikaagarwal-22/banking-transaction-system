@@ -1,15 +1,20 @@
 package com.bank.transactionsystem.service;
 
 import com.bank.transactionsystem.entity.Account;
+import com.bank.transactionsystem.entity.Customer;
 import com.bank.transactionsystem.entity.TransactionRecord;
 import com.bank.transactionsystem.exception.AccountNotFoundException;
 import com.bank.transactionsystem.exception.DuplicateTransactionException;
 import com.bank.transactionsystem.exception.InsufficientBalanceException;
 import com.bank.transactionsystem.repository.AccountRepository;
+import com.bank.transactionsystem.repository.CustomerRepository;
 import com.bank.transactionsystem.repository.TransactionRepository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.function.Supplier;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,16 +22,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class TransactionService {
 
 	private final AccountRepository accountRepository;
+	private final CustomerRepository customerRepository;
 	private final TransactionRepository transactionRepository;
 	private final AuditService auditService;
 	private final TransactionLogger transactionLogger;
 
 	public TransactionService(
 			AccountRepository accountRepository,
+			CustomerRepository customerRepository,
 			TransactionRepository transactionRepository,
 			AuditService auditService,
 			TransactionLogger transactionLogger) {
 		this.accountRepository = accountRepository;
+		this.customerRepository = customerRepository;
 		this.transactionRepository = transactionRepository;
 		this.auditService = auditService;
 		this.transactionLogger = transactionLogger;
@@ -35,6 +43,7 @@ public class TransactionService {
 	@Transactional
 	public TransactionRecord deposit(Long accountId, BigDecimal amount, String transactionId) {
 		return executeWithAudit(transactionId, "DEPOSIT", accountId, () -> {
+			checkOwnership(accountId);
 			Account account = validateAndLockAccount(accountId, amount, transactionId);
 
 			account.setBalance(account.getBalance().add(amount));
@@ -47,6 +56,7 @@ public class TransactionService {
 	@Transactional
 	public TransactionRecord withdraw(Long accountId, BigDecimal amount, String transactionId) {
 		return executeWithAudit(transactionId, "WITHDRAWAL", accountId, () -> {
+			checkOwnership(accountId);
 			Account account = validateAndLockAccount(accountId, amount, transactionId);
 
 			if (account.getBalance().compareTo(amount) < 0) {
@@ -87,7 +97,8 @@ public class TransactionService {
 		return ex instanceof IllegalArgumentException
 				|| ex instanceof AccountNotFoundException
 				|| ex instanceof InsufficientBalanceException
-				|| ex instanceof DuplicateTransactionException;
+				|| ex instanceof DuplicateTransactionException
+				|| ex instanceof AccessDeniedException;
 	}
 
 	@Transactional
@@ -97,6 +108,7 @@ public class TransactionService {
 			BigDecimal amount,
 			String transactionId) {
 		return executeWithAudit(transactionId, "TRANSFER", sourceAccountId, () -> {
+			checkOwnership(sourceAccountId);
 			if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
 				throw new IllegalArgumentException("Transfer amount must be positive");
 			}
@@ -133,6 +145,28 @@ public class TransactionService {
 			return saveTransactionRecord(
 					transactionId, "TRANSFER", amount, sourceAccountId, destinationAccountId);
 		});
+	}
+
+	private void checkOwnership(Long accountId) {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		if (authentication == null || accountId == null) {
+			return;
+		}
+
+		boolean isAdmin = authentication.getAuthorities().stream()
+				.anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+		if (isAdmin) {
+			return;
+		}
+
+		Account account = accountRepository.findById(accountId)
+				.orElseThrow(() -> new AccountNotFoundException("Account not found: " + accountId));
+		Customer owner = customerRepository.findById(account.getCustomerId())
+				.orElseThrow(() -> new AccessDeniedException("Account owner not found"));
+
+		if (!authentication.getName().equals(owner.getEmail())) {
+			throw new AccessDeniedException("Access denied for account: " + accountId);
+		}
 	}
 
 	private Account lockAccountOrThrow(Long accountId) {
