@@ -1,5 +1,6 @@
 package com.bank.transactionsystem.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/reports")
 @PreAuthorize("hasRole('ADMIN')")
+@Tag(name = "Reports", description = "Administrative reporting endpoints")
 public class ReportController {
 
 	private static final String FAILED_BY_REASON_SQL = """

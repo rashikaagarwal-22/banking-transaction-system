@@ -4,6 +4,7 @@ import com.bank.transactionsystem.entity.Account;
 import com.bank.transactionsystem.entity.Customer;
 import com.bank.transactionsystem.repository.AccountRepository;
 import com.bank.transactionsystem.repository.CustomerRepository;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/accounts")
+@Tag(name = "Accounts", description = "Account lookup endpoints")
 public class AccountController {
 
 	private final AccountRepository accountRepository;
