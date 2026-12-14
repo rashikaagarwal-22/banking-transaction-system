@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Admin Dashboard - Banking Transaction System</title>
+	<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+	<div class="container">
+		<div class="nav">
+			<h1>Admin Dashboard</h1>
+			<div class="nav-links">
+				<button type="button" onclick="loadAdminDashboard()">Refresh</button>
+				<button type="button" class="secondary" onclick="logout()">Logout</button>
+			</div>
+		</div>
+
+		<div id="errorMessage" class="message"></div>
+
+		<h2>All Accounts</h2>
+		<table>
+			<thead>
+				<tr>
+					<th>ID</th>
+					<th>Owner</th>
+					<th>Balance</th>
+					<th>Status</th>
+				</tr>
+			</thead>
+			<tbody id="accountsBody">
+				<tr><td colspan="4">Loading...</td></tr>
+			</tbody>
+		</table>
+
+		<h2>Latest Audit Rows</h2>
+		<table>
+			<thead>
+				<tr>
+					<th>Transaction ID</th>
+					<th>Operation</th>
+					<th>Result</th>
+					<th>Reason</th>
+					<th>Thread</th>
+					<th>Duration (ms)</th>
+				</tr>
+			</thead>
+			<tbody id="auditBody">
+				<tr><td colspan="6">Loading...</td></tr>
+			</tbody>
+		</table>
+
+		<h2>Latest Failed Transactions</h2>
+		<table>
+			<thead>
+				<tr>
+					<th>Transaction ID</th>
+					<th>Operation</th>
+					<th>Category</th>
+					<th>Reason</th>
+				</tr>
+			</thead>
+			<tbody id="failedBody">
+				<tr><td colspan="4">Loading...</td></tr>
+			</tbody>
+		</table>
+	</div>
+
+	<script src="/app.js"></script>
+	<script>
+		if (!authHeader()) {
+			window.location.href = "/index.html";
+		}
+
+		function renderTable(tbodyId, rows, colCount, mapRow) {
+			const tbody = document.getElementById(tbodyId);
+			tbody.innerHTML = "";
+			if (!rows || rows.length === 0) {
+				const row = document.createElement("tr");
+				const cell = document.createElement("td");
+				cell.colSpan = colCount;
+				cell.textContent = "No records found.";
+				row.appendChild(cell);
+				tbody.appendChild(row);
+				return;
+			}
+
+			for (const item of rows) {
+				const row = document.createElement("tr");
+				for (const value of mapRow(item)) {
+					const cell = document.createElement("td");
+					cell.textContent = value != null ? value : "-";
+					row.appendChild(cell);
+				}
+				tbody.appendChild(row);
+			}
+		}
+
+		async function loadAdminDashboard() {
+			const errorBox = document.getElementById("errorMessage");
+			errorBox.className = "message";
+			errorBox.textContent = "";
+
+			try {
+				const [accounts, audits, failed] = await Promise.all([
+					api("/api/accounts"),
+					api("/api/audit"),
+					api("/api/failed")
+				]);
+
+				renderTable("accountsBody", accounts, 4, (a) => [
+					a.accountId,
+					a.customerId,
+					a.balance,
+					a.status
+				]);
+
+				renderTable("auditBody", audits, 6, (row) => [
+					row.transactionId,
+					row.operation,
+					row.result,
+					row.reason,
+					row.threadName,
+					row.durationMs
+				]);
+
+				renderTable("failedBody", failed, 4, (row) => [
+					row.transactionId,
+					row.operation,
+					row.errorCategory,
+					row.reason
+				]);
+			} catch (err) {
+				if (err.message && err.message.includes("401")) {
+					logout();
+					return;
+				}
+				errorBox.className = "message error";
+				errorBox.textContent = err.message || "Failed to load admin data";
+			}
+		}
+
+		loadAdminDashboard();
+	</script>
+</body>
+</html>

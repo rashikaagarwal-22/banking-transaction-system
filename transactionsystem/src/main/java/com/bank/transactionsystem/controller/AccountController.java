@@ -6,6 +6,7 @@ import com.bank.transactionsystem.repository.AccountRepository;
 import com.bank.transactionsystem.repository.CustomerRepository;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import java.util.Map;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -34,12 +35,25 @@ public class AccountController {
 		return accountRepository.findAll();
 	}
 
+	@GetMapping("/me")
+	public Map<String, String> getCurrentUser(Authentication authentication) {
+		Customer customer = findLoggedInCustomer(authentication);
+		return Map.of(
+				"name", customer.getName() != null ? customer.getName() : "",
+				"email", customer.getEmail() != null ? customer.getEmail() : "",
+				"role", customer.getRole() != null ? customer.getRole() : "");
+	}
+
 	@GetMapping("/mine")
 	public List<Account> getMyAccounts(Authentication authentication) {
-		String email = authentication.getName();
-		Customer customer = customerRepository.findByEmail(email)
-				.orElseThrow(() -> new UsernameNotFoundException("Customer not found: " + email));
+		Customer customer = findLoggedInCustomer(authentication);
 		return accountRepository.findByCustomerId(customer.getCustomerId());
+	}
+
+	private Customer findLoggedInCustomer(Authentication authentication) {
+		String email = authentication.getName();
+		return customerRepository.findByEmail(email)
+				.orElseThrow(() -> new UsernameNotFoundException("Customer not found: " + email));
 	}
 
 }
