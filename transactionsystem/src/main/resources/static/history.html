@@ -3,91 +3,124 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Transaction History - Banking Transaction System</title>
+	<title>SecureBank - Transaction History</title>
 	<link rel="stylesheet" href="/style.css">
 </head>
 <body>
+	<div id="navbar"></div>
+
 	<div class="container">
-		<div class="nav">
-			<h1>Transaction History</h1>
-			<div class="nav-links">
-				<a href="/customer.html">Back to Dashboard</a>
-				<button type="button" class="secondary" onclick="logout()">Logout</button>
+		<div class="card">
+			<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
+				<h1 style="margin: 0;">Transaction History</h1>
+				<div class="form-group" style="margin: 0; min-width: 180px;">
+					<label for="typeFilter">Filter by Type</label>
+					<select id="typeFilter">
+						<option value="ALL">All</option>
+						<option value="DEPOSIT">Deposit</option>
+						<option value="WITHDRAWAL">Withdrawal</option>
+						<option value="TRANSFER">Transfer</option>
+					</select>
+				</div>
+			</div>
+
+			<div class="table-wrapper">
+				<table>
+					<thead>
+						<tr>
+							<th>Date</th>
+							<th>Transaction ID</th>
+							<th>Type</th>
+							<th>Amount</th>
+							<th>Status</th>
+							<th>From</th>
+							<th>To</th>
+						</tr>
+					</thead>
+					<tbody id="historyBody">
+						<tr>
+							<td colspan="7">Loading...</td>
+						</tr>
+					</tbody>
+				</table>
 			</div>
 		</div>
-
-		<div id="errorMessage" class="message"></div>
-
-		<table>
-			<thead>
-				<tr>
-					<th>Transaction ID</th>
-					<th>Type</th>
-					<th>Amount</th>
-					<th>Status</th>
-					<th>Source</th>
-					<th>Destination</th>
-					<th>Date</th>
-				</tr>
-			</thead>
-			<tbody id="historyBody">
-				<tr>
-					<td colspan="7">Loading...</td>
-				</tr>
-			</tbody>
-		</table>
 	</div>
 
 	<script src="/app.js"></script>
 	<script>
-		if (!authHeader()) {
-			window.location.href = "/index.html";
+		requireLogin();
+		renderNavbar("CUSTOMER");
+
+		let allTransactions = [];
+
+		function renderHistoryTable() {
+			const selectedType = document.getElementById("typeFilter").value;
+			const filtered = selectedType === "ALL"
+				? allTransactions
+				: allTransactions.filter((t) => String(t.type || "").toUpperCase() === selectedType);
+
+			const tbody = document.getElementById("historyBody");
+			tbody.innerHTML = "";
+
+			if (!filtered || filtered.length === 0) {
+				const row = document.createElement("tr");
+				const cell = document.createElement("td");
+				cell.colSpan = 7;
+				cell.textContent = "No transactions yet";
+				row.appendChild(cell);
+				tbody.appendChild(row);
+				return;
+			}
+
+			for (const item of filtered) {
+				const row = document.createElement("tr");
+
+				const textCells = [
+					formatDate(item.createdAt),
+					item.transactionId || "-",
+					item.type || "-",
+					formatMoney(item.amount)
+				];
+				for (const value of textCells) {
+					const cell = document.createElement("td");
+					cell.textContent = value;
+					row.appendChild(cell);
+				}
+
+				const statusCell = document.createElement("td");
+				statusCell.innerHTML = badge(item.status);
+				row.appendChild(statusCell);
+
+				const fromCell = document.createElement("td");
+				fromCell.textContent = item.sourceAccountId != null ? "#" + item.sourceAccountId : "-";
+				row.appendChild(fromCell);
+
+				const toCell = document.createElement("td");
+				toCell.textContent = item.destinationAccountId != null ? "#" + item.destinationAccountId : "-";
+				row.appendChild(toCell);
+
+				tbody.appendChild(row);
+			}
 		}
 
 		async function loadHistory() {
-			const errorBox = document.getElementById("errorMessage");
 			try {
-				const records = await api("/api/transactions/history");
-				const tbody = document.getElementById("historyBody");
-				tbody.innerHTML = "";
-
-				if (!records || records.length === 0) {
-					const row = document.createElement("tr");
-					const cell = document.createElement("td");
-					cell.colSpan = 7;
-					cell.textContent = "No transactions found.";
-					row.appendChild(cell);
-					tbody.appendChild(row);
-					return;
+				const [user, records] = await Promise.all([
+					api("/api/accounts/me"),
+					api("/api/transactions/history")
+				]);
+				if (user && user.role) {
+					renderNavbar(user.role);
 				}
-
-				for (const item of records) {
-					const row = document.createElement("tr");
-					const cells = [
-						item.transactionId,
-						item.type,
-						item.amount,
-						item.status,
-						item.sourceAccountId != null ? item.sourceAccountId : "-",
-						item.destinationAccountId != null ? item.destinationAccountId : "-",
-						item.createdAt || "-"
-					];
-					for (const value of cells) {
-						const cell = document.createElement("td");
-						cell.textContent = value;
-						row.appendChild(cell);
-					}
-					tbody.appendChild(row);
-				}
+				allTransactions = records || [];
+				renderHistoryTable();
 			} catch (err) {
-				if (err.message && err.message.includes("401")) {
-					logout();
-					return;
-				}
-				errorBox.className = "message error";
-				errorBox.textContent = err.message || "Failed to load transaction history";
+				toast(err.message || "Failed to load transaction history", "error");
 			}
 		}
+
+		document.getElementById("typeFilter").addEventListener("change", renderHistoryTable);
 
 		loadHistory();
 	</script>

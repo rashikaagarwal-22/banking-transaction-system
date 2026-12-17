@@ -5,12 +5,14 @@ import com.bank.transactionsystem.entity.Customer;
 import com.bank.transactionsystem.repository.AccountRepository;
 import com.bank.transactionsystem.repository.CustomerRepository;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -48,6 +50,16 @@ public class AccountController {
 	public List<Account> getMyAccounts(Authentication authentication) {
 		Customer customer = findLoggedInCustomer(authentication);
 		return accountRepository.findByCustomerId(customer.getCustomerId());
+	}
+
+	@PostMapping("/open")
+	public Account openAccount(Authentication authentication) {
+		Customer customer = findLoggedInCustomer(authentication);
+		Account account = new Account();
+		account.setCustomerId(customer.getCustomerId());
+		account.setBalance(BigDecimal.ZERO);
+		account.setStatus("ACTIVE");
+		return accountRepository.save(account);
 	}
 
 	private Customer findLoggedInCustomer(Authentication authentication) {

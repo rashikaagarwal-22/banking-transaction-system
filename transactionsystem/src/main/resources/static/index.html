@@ -3,26 +3,36 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Banking Transaction System - Login</title>
+	<title>SecureBank - Sign in</title>
 	<link rel="stylesheet" href="/style.css">
 </head>
 <body>
-	<div class="container" style="max-width: 440px;">
-		<h1>Banking Transaction System</h1>
-		<div id="errorMessage" class="message"></div>
+	<div class="container" style="max-width: 440px; margin-top: 64px;">
+		<div class="card">
+			<h1 style="margin-bottom: 4px;">SecureBank</h1>
+			<p style="margin-top: 0; color: var(--muted); font-size: 14px;">Sign in to your account</p>
 
-		<form id="loginForm" class="card">
-			<div class="form-group">
-				<label for="email">Email</label>
-				<input id="email" type="email" required placeholder="you@example.com">
-			</div>
-			<div class="form-group">
-				<label for="password">Password</label>
-				<input id="password" type="password" required placeholder="Password">
-			</div>
-			<button type="submit">Sign In</button>
-			<p style="margin: 12px 0 0; font-size: 13px; color: #6b7280;">Demo password: password123</p>
-		</form>
+			<div id="errorMessage" class="message"></div>
+
+			<form id="loginForm">
+				<div class="form-group">
+					<label for="email">Email</label>
+					<input id="email" type="email" required placeholder="you@example.com">
+				</div>
+				<div class="form-group">
+					<label for="password">Password</label>
+					<input id="password" type="password" required placeholder="Password">
+				</div>
+				<button id="signInBtn" type="submit" class="btn" style="width: 100%;">Sign in</button>
+			</form>
+
+			<p style="margin: 14px 0 6px; font-size: 14px; text-align: center;">
+				<a href="/register.html" style="color: var(--teal-dark); font-weight: 600;">New customer? Create an account</a>
+			</p>
+			<p style="margin: 0; font-size: 13px; color: var(--muted); text-align: center;">
+				Demo password: password123
+			</p>
+		</div>
 	</div>
 
 	<script src="/app.js"></script>
@@ -30,13 +40,17 @@
 		document.getElementById("loginForm").addEventListener("submit", async (e) => {
 			e.preventDefault();
 			const errorBox = document.getElementById("errorMessage");
+			const signInBtn = document.getElementById("signInBtn");
 			errorBox.className = "message";
 			errorBox.textContent = "";
 
 			const email = document.getElementById("email").value.trim();
 			const password = document.getElementById("password").value;
 
+			signInBtn.disabled = true;
+			signInBtn.textContent = "Signing in...";
 			saveLogin(email, password);
+
 			try {
 				const user = await api("/api/accounts/me");
 				if (user && user.role === "ADMIN") {
@@ -48,6 +62,8 @@
 				sessionStorage.clear();
 				errorBox.className = "message error";
 				errorBox.textContent = "Invalid email or password";
+				signInBtn.disabled = false;
+				signInBtn.textContent = "Sign in";
 			}
 		});
 	</script>

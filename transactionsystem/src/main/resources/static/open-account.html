@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>SecureBank - Open Account</title>
+	<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+	<div id="navbar"></div>
+
+	<div class="container" style="max-width: 560px;">
+		<div class="card">
+			<h1>Open Account</h1>
+			<p>Open a new account. It starts with a balance of &#8377;0.</p>
+			<div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 16px;">
+				<button id="openAccountBtn" type="button" class="btn">Open account</button>
+				<a href="/customer.html" style="color: var(--teal-dark); font-weight: 600; text-decoration: none;">Back to Dashboard</a>
+			</div>
+		</div>
+	</div>
+
+	<script src="/app.js"></script>
+	<script>
+		requireLogin();
+		renderNavbar("CUSTOMER");
+
+		api("/api/accounts/me")
+			.then((user) => {
+				if (user && user.role) {
+					renderNavbar(user.role);
+				}
+			})
+			.catch(() => {});
+
+		document.getElementById("openAccountBtn").addEventListener("click", async () => {
+			const btn = document.getElementById("openAccountBtn");
+			btn.disabled = true;
+			btn.textContent = "Opening...";
+
+			try {
+				const account = await api("/api/accounts/open", { method: "POST" });
+				toast("Account #" + account.accountId + " opened successfully!", "success");
+			} catch (err) {
+				toast(err.message || "Failed to open account", "error");
+			} finally {
+				btn.disabled = false;
+				btn.textContent = "Open account";
+			}
+		});
+	</script>
+</body>
+</html>

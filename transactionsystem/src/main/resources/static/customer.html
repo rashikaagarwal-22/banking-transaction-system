@@ -3,95 +3,93 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Customer Dashboard - Banking Transaction System</title>
+	<title>SecureBank - Customer Dashboard</title>
 	<link rel="stylesheet" href="/style.css">
 </head>
 <body>
+	<div id="navbar"></div>
+
 	<div class="container">
-		<div class="nav">
-			<div>
-				<h1>Welcome, <span id="userName">...</span></h1>
-			</div>
-			<div class="nav-links">
-				<a href="/history.html">Transaction History</a>
-				<button type="button" class="secondary" onclick="logout()">Logout</button>
-			</div>
+		<h1 style="margin-bottom: 16px;">Welcome, <span id="userName">...</span></h1>
+
+		<div class="balance-card">
+			<div class="balance-label">Total Balance</div>
+			<div id="totalBalance" class="balance-amount">-</div>
 		</div>
 
-		<div id="messageBox" class="message"></div>
+		<div id="accountsGrid" class="grid"></div>
 
-		<h2>Your Accounts</h2>
-		<table>
-			<thead>
-				<tr>
-					<th>Account ID</th>
-					<th>Balance</th>
-					<th>Status</th>
-				</tr>
-			</thead>
-			<tbody id="accountsBody">
-				<tr>
-					<td colspan="3">Loading...</td>
-				</tr>
-			</tbody>
-		</table>
+		<div class="card">
+			<div class="tabs" role="tablist">
+				<button type="button" class="tab active" data-tab="depositTab">Deposit</button>
+				<button type="button" class="tab" data-tab="withdrawTab">Withdraw</button>
+				<button type="button" class="tab" data-tab="transferTab">Transfer</button>
+			</div>
 
-		<div class="grid">
-			<form id="depositForm" class="card">
-				<h3>Deposit</h3>
-				<div class="form-group">
-					<label for="depositAccount">Account</label>
-					<select id="depositAccount" required></select>
-				</div>
-				<div class="form-group">
-					<label for="depositAmount">Amount</label>
-					<input id="depositAmount" type="number" step="0.01" min="0.01" required placeholder="0.00">
-				</div>
-				<button type="submit">Deposit</button>
-			</form>
+			<div id="depositTab" class="tab-panel active">
+				<form id="depositForm">
+					<div class="form-group">
+						<label for="depositAccount">Account</label>
+						<select id="depositAccount" required></select>
+					</div>
+					<div class="form-group">
+						<label for="depositAmount">Amount</label>
+						<input id="depositAmount" type="number" step="0.01" min="0.01" required placeholder="0.00">
+					</div>
+					<button id="depositBtn" type="submit" class="btn">Deposit</button>
+				</form>
+			</div>
 
-			<form id="withdrawForm" class="card">
-				<h3>Withdraw</h3>
-				<div class="form-group">
-					<label for="withdrawAccount">Account</label>
-					<select id="withdrawAccount" required></select>
-				</div>
-				<div class="form-group">
-					<label for="withdrawAmount">Amount</label>
-					<input id="withdrawAmount" type="number" step="0.01" min="0.01" required placeholder="0.00">
-				</div>
-				<button type="submit">Withdraw</button>
-			</form>
+			<div id="withdrawTab" class="tab-panel">
+				<form id="withdrawForm">
+					<div class="form-group">
+						<label for="withdrawAccount">Account</label>
+						<select id="withdrawAccount" required></select>
+					</div>
+					<div class="form-group">
+						<label for="withdrawAmount">Amount</label>
+						<input id="withdrawAmount" type="number" step="0.01" min="0.01" required placeholder="0.00">
+					</div>
+					<button id="withdrawBtn" type="submit" class="btn">Withdraw</button>
+				</form>
+			</div>
 
-			<form id="transferForm" class="card">
-				<h3>Transfer</h3>
-				<div class="form-group">
-					<label for="transferSourceAccount">Source Account</label>
-					<select id="transferSourceAccount" required></select>
-				</div>
-				<div class="form-group">
-					<label for="transferDestinationAccountId">Destination Account ID</label>
-					<input id="transferDestinationAccountId" type="number" min="1" required placeholder="Account ID">
-				</div>
-				<div class="form-group">
-					<label for="transferAmount">Amount</label>
-					<input id="transferAmount" type="number" step="0.01" min="0.01" required placeholder="0.00">
-				</div>
-				<button type="submit">Transfer</button>
-			</form>
+			<div id="transferTab" class="tab-panel">
+				<form id="transferForm">
+					<div class="form-group">
+						<label for="transferSourceAccount">Source Account</label>
+						<select id="transferSourceAccount" required></select>
+					</div>
+					<div class="form-group">
+						<label for="transferDestinationAccountId">Destination Account ID</label>
+						<input id="transferDestinationAccountId" type="number" min="1" required placeholder="Account ID">
+					</div>
+					<div class="form-group">
+						<label for="transferAmount">Amount</label>
+						<input id="transferAmount" type="number" step="0.01" min="0.01" required placeholder="0.00">
+					</div>
+					<button id="transferBtn" type="submit" class="btn">Transfer</button>
+				</form>
+			</div>
 		</div>
 	</div>
 
 	<script src="/app.js"></script>
 	<script>
-		if (!authHeader()) {
-			window.location.href = "/index.html";
-		}
+		requireLogin();
+		renderNavbar("CUSTOMER");
 
-		function showMessage(text, isError) {
-			const box = document.getElementById("messageBox");
-			box.className = "message " + (isError ? "error" : "success");
-			box.textContent = text;
+		for (const tabBtn of document.querySelectorAll(".tab")) {
+			tabBtn.addEventListener("click", () => {
+				for (const btn of document.querySelectorAll(".tab")) {
+					btn.classList.remove("active");
+				}
+				for (const panel of document.querySelectorAll(".tab-panel")) {
+					panel.classList.remove("active");
+				}
+				tabBtn.classList.add("active");
+				document.getElementById(tabBtn.dataset.tab).classList.add("active");
+			});
 		}
 
 		function populateAccountSelect(selectId, accounts) {
@@ -101,7 +99,7 @@
 			for (const account of accounts) {
 				const option = document.createElement("option");
 				option.value = account.accountId;
-				option.textContent = "Account #" + account.accountId + " (Balance: " + account.balance + ")";
+				option.textContent = "Account #" + account.accountId + " (" + formatMoney(account.balance) + ")";
 				select.appendChild(option);
 			}
 			if (previous && accounts.some((a) => String(a.accountId) === previous)) {
@@ -110,34 +108,52 @@
 		}
 
 		function renderAccounts(accounts) {
-			const tbody = document.getElementById("accountsBody");
-			tbody.innerHTML = "";
-			if (!accounts || accounts.length === 0) {
-				const row = document.createElement("tr");
-				const cell = document.createElement("td");
-				cell.colSpan = 3;
-				cell.textContent = "No accounts found.";
-				row.appendChild(cell);
-				tbody.appendChild(row);
-				populateAccountSelect("depositAccount", []);
-				populateAccountSelect("withdrawAccount", []);
-				populateAccountSelect("transferSourceAccount", []);
-				return;
-			}
+			const grid = document.getElementById("accountsGrid");
+			grid.innerHTML = "";
 
-			for (const account of accounts) {
-				const row = document.createElement("tr");
-				for (const value of [account.accountId, account.balance, account.status]) {
-					const cell = document.createElement("td");
-					cell.textContent = value;
-					row.appendChild(cell);
+			const list = accounts || [];
+			const total = list.reduce((sum, a) => sum + Number(a.balance || 0), 0);
+			document.getElementById("totalBalance").textContent = formatMoney(total);
+
+			if (list.length === 0) {
+				const emptyCard = document.createElement("div");
+				emptyCard.className = "card";
+				emptyCard.textContent = "No accounts found.";
+				grid.appendChild(emptyCard);
+			} else {
+				for (const account of list) {
+					const card = document.createElement("div");
+					card.className = "balance-card";
+
+					const header = document.createElement("div");
+					header.style.display = "flex";
+					header.style.justifyContent = "space-between";
+					header.style.alignItems = "center";
+
+					const label = document.createElement("span");
+					label.className = "balance-label";
+					label.textContent = "Account #" + account.accountId;
+
+					const statusSpan = document.createElement("span");
+					statusSpan.innerHTML = badge(account.status);
+
+					header.appendChild(label);
+					header.appendChild(statusSpan);
+
+					const amount = document.createElement("div");
+					amount.className = "balance-amount";
+					amount.style.fontSize = "24px";
+					amount.textContent = formatMoney(account.balance);
+
+					card.appendChild(header);
+					card.appendChild(amount);
+					grid.appendChild(card);
 				}
-				tbody.appendChild(row);
 			}
 
-			populateAccountSelect("depositAccount", accounts);
-			populateAccountSelect("withdrawAccount", accounts);
-			populateAccountSelect("transferSourceAccount", accounts);
+			populateAccountSelect("depositAccount", list);
+			populateAccountSelect("withdrawAccount", list);
+			populateAccountSelect("transferSourceAccount", list);
 		}
 
 		async function loadAccounts() {
@@ -151,32 +167,37 @@
 					api("/api/accounts/me"),
 					api("/api/accounts/mine")
 				]);
+				renderNavbar(user.role);
 				document.getElementById("userName").textContent = user.name || user.email;
 				renderAccounts(accounts);
 			} catch (err) {
-				if (err.message && err.message.includes("401")) {
-					logout();
-					return;
-				}
-				showMessage(err.message || "Failed to load accounts", true);
+				toast(err.message || "Failed to load accounts", "error");
 			}
 		}
 
-		async function submitTransaction(endpoint, payload, label, resetFields) {
+		async function submitTransaction(buttonId, endpoint, payload, label, resetFields) {
+			const button = document.getElementById(buttonId);
+			const originalText = button.textContent;
+			button.disabled = true;
+			button.textContent = "Processing...";
+
 			try {
 				const result = await api(endpoint, {
 					method: "POST",
 					body: JSON.stringify(payload)
 				});
-				showMessage(label + " successful (Transaction ID: " + result.transactionId + ")", false);
+				toast(label + " successful (ID: " + result.transactionId + ")", "success");
 				resetFields();
 				await loadAccounts();
 			} catch (err) {
-				showMessage(err.message || (label + " failed"), true);
+				toast(err.message || (label + " failed"), "error");
+			} finally {
+				button.disabled = false;
+				button.textContent = originalText;
 			}
 		}
 
-		async function handleAccountTransaction(event, endpoint, selectId, amountId, label) {
+		async function handleAccountTransaction(event, buttonId, endpoint, selectId, amountId, label) {
 			event.preventDefault();
 			const accountId = Number(document.getElementById(selectId).value);
 			const amountInput = document.getElementById(amountId);
@@ -184,6 +205,7 @@
 			const transactionId = crypto.randomUUID();
 
 			await submitTransaction(
+				buttonId,
 				endpoint,
 				{ accountId, amount, transactionId },
 				label,
@@ -192,9 +214,11 @@
 		}
 
 		document.getElementById("depositForm").addEventListener("submit", (e) =>
-			handleAccountTransaction(e, "/api/transactions/deposit", "depositAccount", "depositAmount", "Deposit"));
+			handleAccountTransaction(e, "depositBtn", "/api/transactions/deposit", "depositAccount", "depositAmount", "Deposit"));
+
 		document.getElementById("withdrawForm").addEventListener("submit", (e) =>
-			handleAccountTransaction(e, "/api/transactions/withdraw", "withdrawAccount", "withdrawAmount", "Withdrawal"));
+			handleAccountTransaction(e, "withdrawBtn", "/api/transactions/withdraw", "withdrawAccount", "withdrawAmount", "Withdrawal"));
+
 		document.getElementById("transferForm").addEventListener("submit", async (e) => {
 			e.preventDefault();
 			const sourceAccountId = Number(document.getElementById("transferSourceAccount").value);
@@ -205,6 +229,7 @@
 			const transactionId = crypto.randomUUID();
 
 			await submitTransaction(
+				"transferBtn",
 				"/api/transactions/transfer",
 				{ sourceAccountId, destinationAccountId, amount, transactionId },
 				"Transfer",

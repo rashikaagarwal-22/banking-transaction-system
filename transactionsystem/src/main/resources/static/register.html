@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>SecureBank - Create Account</title>
+	<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+	<div class="container" style="max-width: 440px; margin-top: 48px;">
+		<div class="card">
+			<h1 style="margin-bottom: 4px;">SecureBank</h1>
+			<p style="margin-top: 0; color: var(--muted); font-size: 14px;">Create your customer account</p>
+
+			<div id="messageBox" class="message"></div>
+
+			<form id="registerForm">
+				<div class="form-group">
+					<label for="name">Full Name</label>
+					<input id="name" type="text" required placeholder="Jane Doe">
+				</div>
+				<div class="form-group">
+					<label for="email">Email</label>
+					<input id="email" type="email" required placeholder="you@example.com">
+				</div>
+				<div class="form-group">
+					<label for="password">Password</label>
+					<input id="password" type="password" required minlength="8" placeholder="At least 8 characters">
+				</div>
+				<div class="form-group">
+					<label for="confirmPassword">Confirm Password</label>
+					<input id="confirmPassword" type="password" required minlength="8" placeholder="Re-enter password">
+				</div>
+				<button id="registerBtn" type="submit" class="btn" style="width: 100%;">Create Account</button>
+			</form>
+
+			<p style="margin: 14px 0 0; font-size: 14px; text-align: center;">
+				<a href="/index.html" style="color: var(--teal-dark); font-weight: 600;">Already have an account? Sign in</a>
+			</p>
+		</div>
+	</div>
+
+	<script>
+		function showError(text) {
+			const box = document.getElementById("messageBox");
+			box.className = "message error";
+			box.textContent = text;
+		}
+
+		function showSuccessWithLoginLink(accountId) {
+			const box = document.getElementById("messageBox");
+			box.className = "message success";
+			box.textContent = "Account #" + accountId + " created successfully. ";
+
+			const link = document.createElement("a");
+			link.href = "/index.html";
+			link.textContent = "Go to login";
+			link.style.color = "inherit";
+			link.style.fontWeight = "600";
+			box.appendChild(link);
+		}
+
+		document.getElementById("registerForm").addEventListener("submit", async (e) => {
+			e.preventDefault();
+			const box = document.getElementById("messageBox");
+			const btn = document.getElementById("registerBtn");
+			box.className = "message";
+			box.textContent = "";
+
+			const name = document.getElementById("name").value.trim();
+			const email = document.getElementById("email").value.trim();
+			const password = document.getElementById("password").value;
+			const confirmPassword = document.getElementById("confirmPassword").value;
+
+			if (password.length < 8) {
+				showError("Password must be at least 8 characters.");
+				return;
+			}
+			if (password !== confirmPassword) {
+				showError("Passwords do not match.");
+				return;
+			}
+
+			btn.disabled = true;
+			btn.textContent = "Creating account...";
+
+			try {
+				const response = await fetch("/api/auth/register", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ name, email, password })
+				});
+
+				const text = await response.text();
+				let data = null;
+				if (text) {
+					try {
+						data = JSON.parse(text);
+					} catch (err) {
+						data = null;
+					}
+				}
+
+				if (response.ok) {
+					showSuccessWithLoginLink(data && data.accountId != null ? data.accountId : "");
+					e.target.reset();
+				} else if (response.status === 409) {
+					showError("This email is already registered");
+				} else {
+					showError((data && data.message) || text || "Registration failed.");
+				}
+			} catch (err) {
+				showError("Network error while registering.");
+			} finally {
+				btn.disabled = false;
+				btn.textContent = "Create Account";
+			}
+		});
+	</script>
+</body>
+</html>
